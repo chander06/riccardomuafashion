@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /
+
+Sitemap: https://riccardomua-fashion.yuvraj-chander.workers.dev/sitemap.xml
