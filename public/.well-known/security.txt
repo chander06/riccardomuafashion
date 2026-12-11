@@ -1,4 +1,4 @@
-Contact: mailto:[DA INSERIRE: email]
+Contact: mailto:[DA INSERIRE: email di contatto]
 Expires: 2027-12-11T00:00:00.000Z
 Preferred-Languages: it, en
 Canonical: https://riccardomua-fashion.yuvraj-chander.workers.dev/.well-known/security.txt

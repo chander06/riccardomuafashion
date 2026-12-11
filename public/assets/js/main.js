@@ -1,208 +1,201 @@
-/* Riccardo Gatta · Makeup Artist — regia del sito (R11 "Trucco a strati") */
+/* Riccardo Gatta · Makeup Artist — interazioni (JS puro, nessuna libreria) */
 document.documentElement.classList.remove('no-js');
-(() => {
+
+(function () {
   'use strict';
-  const M = window.Motion;
-  if (!M) return;
-  const reduce = M.reduce;
-  const root = document.documentElement;
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var range = function (p, a, b) { return clamp((p - a) / (b - a), 0, 1); };
+  var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var easeInOut = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
-  if (!reduce) root.classList.add('js-intro');
-  M.fitUnit({ W: 1440, H: 900 });
+  /* Apertura */
+  window.addEventListener('load', function () {
+    requestAnimationFrame(function () { document.documentElement.classList.add('is-loaded'); });
+  });
+  // rete lenta: mostra comunque il titolo dopo 1,6 s
+  setTimeout(function () { document.documentElement.classList.add('is-loaded'); }, 1600);
 
-  /* ---------- Nav ---------- */
-  const nav = $('.nav');
-  const onScrollNav = () => nav.classList.toggle('is-solid', scrollY > innerHeight * 0.6);
-  addEventListener('scroll', onScrollNav, { passive: true }); onScrollNav();
+  /* Anno nel footer */
+  document.querySelectorAll('[data-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
 
-  const burger = $('.nav__burger'), menu = $('#menu');
-  const setMenu = (open) => {
-    burger.setAttribute('aria-expanded', String(open));
-    burger.setAttribute('aria-label', open ? 'Chiudi il menu' : 'Apri il menu');
-    menu.hidden = !open; document.body.classList.toggle('menu-open', open);
-  };
-  burger.addEventListener('click', () => setMenu(menu.hidden));
-  $$('a', menu).forEach((a) => a.addEventListener('click', () => setMenu(false)));
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) setMenu(false); });
+  /* Nav */
+  var nav = document.querySelector('[data-nav]');
+  function onNav() { if (nav) nav.classList.toggle('is-scrolled', window.scrollY > 40); }
 
-  /* ---------- Titolo che riempie il riquadro ---------- */
-  const fitAll = () => Promise.all($$('.fitword').map((svg) => M.fitWord(svg, svg.dataset.word, { family: '"Bodoni Moda"', weight: 500 })));
+  /* Reveal */
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); } });
+  }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' }) : null;
+  document.querySelectorAll('[data-reveal]').forEach(function (el) { (reduce || !io) ? el.classList.add('is-visible') : io.observe(el); });
 
-  /* ---------- Intro (timeline unica) ---------- */
-  const lines = $$('.hero__line > svg');
-  const ui = $$('[data-intro="ui"]');
-  const face = $('.hero__face');
-  const startIntro = () => {
-    const ezT = 'cubic-bezier(.16,.84,.24,1)', ez = 'cubic-bezier(.2,.8,.2,1)';
-    const tracks = [
-      { el: lines[0], from: 0, to: 1.1, kf: [{ transform: 'translateY(102%)' }, { transform: 'translateY(0)' }], easing: ezT },
-      { el: lines[1], from: 0.14, to: 1.24, kf: [{ transform: 'translateY(102%)' }, { transform: 'translateY(0)' }], easing: ezT },
-      { el: face, from: 0.1, to: 1.4, kf: [{ opacity: 0, transform: 'translate(-50%, 6%)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], easing: ez },
-      ...ui.map((el, i) => ({ el, from: 0.6 + i * 0.025, to: 1.25 + i * 0.025, kf: [{ opacity: 0 }, { opacity: 1 }], easing: ez })),
-    ];
-    const tl = M.timeline(1.6, tracks);
-    tl.play(() => {
-      root.classList.remove('js-intro');
-      tl.anims.forEach((a) => { try { a.commitStyles(); } catch (e) { /* elementi non renderizzati */ } a.cancel(); });
-      face.style.transform = ''; face.style.opacity = '';
-      lines.forEach((l) => { l.style.transform = ''; });
-      ui.forEach((el) => { el.style.opacity = ''; });
+  /* WhatsApp: in bozza il numero non c'è ancora → apre il DM Instagram */
+  document.querySelectorAll('[data-placeholder="whatsapp"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      window.open('https://ig.me/m/riccardomua_fashion', '_blank', 'noopener');
     });
-  };
-  M.whenReady([], 3500).then(() => fitAll().catch(() => {}).then(startIntro));
-  // Paracadute: se qualcosa va storto, dopo 5 s tutto è comunque visibile
-  setTimeout(() => root.classList.remove('js-intro'), 5000);
-
-  /* ---------- Hero: il trucco si compone allo scroll ---------- */
-  const hero = $('.hero');
-  const svgFace = $('.face');
-  const titleBox = $('.hero__title');
-  const foundR = $('.found-r');
-  const layers = $$('.face .lyr').map((el) => ({
-    el,
-    from: +el.dataset.from, to: +el.dataset.to,
-    sx: +el.dataset.sx, sy: +el.dataset.sy,
-    ease: el.dataset.back ? M.backOut(+el.dataset.back) : M.easeOutCubic,
-  }));
-  const STEPS = [
-    [0.06, 'Incarnato luminoso'], [0.18, 'Contouring'], [0.28, 'Sopracciglia'], [0.36, 'Ombretto'],
-    [0.46, 'Eyeliner e ciglia'], [0.58, 'Labbra rubino'], [0.70, 'Punti luce'],
-  ];
-  const numEl = $('[data-step-num]'), labEl = $('[data-step-label]'), bar = $('.hero__barfill');
-  let curStep = 0, curDone = false;
-  const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  let dustBoost = 0;
-
-  const setStep = (idx, done) => {
-    if (idx === curStep && done === curDone) return;
-    const dir = idx > curStep || (done && !curDone) ? 1 : -1;
-    curStep = idx; curDone = done;
-    M.maskSwap(numEl, done ? '✦' : String(idx + 1).padStart(2, '0'), dir);
-    M.maskSwap(labEl, done ? 'Look completo' : STEPS[idx][1], dir);
-  };
-  // testo iniziale dentro uno span, per le maschere
-  [numEl, labEl].forEach((el) => { const t = el.textContent; el.textContent = ''; const s = document.createElement('span'); s.style.display = 'block'; s.textContent = t; el.appendChild(s); });
-
-  const render = (p) => {
-    const k = M.easeOutCubic(M.seg(p, 0.06, 0.22));
-    foundR.setAttribute('r', (k * 600).toFixed(1));
-    layers.forEach((l) => M.assemble(l.el, p, l));
-    const c = easeIO(M.seg(p, 0.04, 0.86));
-    const mob = root.classList.contains('is-mob');
-    svgFace.style.transform = `translateY(${(c * (mob ? -9 : 7)).toFixed(3)}%) scale(${(1 + (mob ? 0.22 : 0.32) * c).toFixed(4)})`;
-    titleBox.style.transform = `translate(-50%, ${(-c * 6).toFixed(3)}%)`;
-    titleBox.style.opacity = (1 - 0.45 * c).toFixed(3);
-    bar.style.transform = `scaleX(${M.seg(p, 0.04, 0.86).toFixed(4)})`;
-    let idx = 0;
-    STEPS.forEach((s, i) => { if (p >= s[0]) idx = i; });
-    setStep(idx, p >= 0.86);
-    dustBoost = M.seg(p, 0.68, 0.8) * (1 - M.seg(p, 0.92, 1));
-  };
-  if (reduce) render(1);
-  else M.scrollStory(hero, (sp) => render(sp));
-
-  /* ---------- Polvere dorata ---------- */
-  const canvas = $('.hero__dust');
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const mob = root.classList.contains('is-mob');
-    const N = mob ? 36 : 70;
-    let W = 0, H = 0, dpr = 1, visible = true;
-    const parts = Array.from({ length: N }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 1.8, v: 14 + Math.random() * 20, ph: Math.random() * 6.28, tw: 0.6 + Math.random() * 1.6 }));
-    const size = () => { dpr = Math.min(devicePixelRatio || 1, 1.5); W = canvas.clientWidth; H = canvas.clientHeight; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-    size(); addEventListener('resize', size, { passive: true });
-    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(canvas);
-    let last = performance.now();
-    const draw = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      ctx.clearRect(0, 0, W, H);
-      const t = now / 1000, extra = 1 + dustBoost * 0.8;
-      parts.forEach((q, i) => {
-        if (i > N / (1.8) && dustBoost < 0.05 && i % 2) return; // meno particelle fuori dalla fase "punti luce"
-        if (!reduce) { q.y += (q.v * dt) / H * extra; if (q.y > 1.02) { q.y = -0.02; q.x = Math.random(); } }
-        const x = q.x * W + Math.sin(t * 0.6 + q.ph) * 12, y = q.y * H;
-        const a = (0.35 + 0.65 * Math.abs(Math.sin(t * q.tw + q.ph))) * (0.55 + 0.45 * extra / 1.8);
-        const r = q.s * (1 + dustBoost * 0.6);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
-        g.addColorStop(0, `rgba(255,236,200,${a})`); g.addColorStop(0.35, `rgba(226,192,141,${a * 0.55})`); g.addColorStop(1, 'rgba(201,162,107,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3.2, 0, 6.2832); ctx.fill();
-      });
-      if (!reduce) requestAnimationFrame(loop);
-    };
-    const loop = (now) => { if (visible) draw(now); else { last = now; requestAnimationFrame(loop); } };
-    if (reduce) draw(performance.now()); else requestAnimationFrame(loop);
-  }
-
-  /* ---------- Rivelazioni allo scroll ---------- */
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); }
-  }), { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-  $$('[data-reveal]').forEach((el, i) => {
-    if (reduce) { el.classList.add('is-visible'); return; }
-    el.style.transitionDelay = `${(i % 3) * 80}ms`;
-    io.observe(el);
   });
 
-  /* ---------- Manifesto: le parole si accendono scorrendo ---------- */
-  const mt = $('[data-words]');
-  if (mt) {
-    const txt = mt.textContent.trim();
-    mt.setAttribute('aria-label', txt); mt.textContent = '';
-    const words = txt.split(/\s+/).map((w) => {
-      const s = document.createElement('span'); s.className = 'w'; s.setAttribute('aria-hidden', 'true'); s.textContent = w;
-      mt.appendChild(s); mt.appendChild(document.createTextNode(' ')); return s;
-    });
-    if (reduce) words.forEach((w) => w.classList.add('on'));
-    else {
-      const upd = () => {
-        const r = mt.getBoundingClientRect();
-        const p = M.clamp((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35));
-        const n = Math.round(p * words.length);
-        words.forEach((w, i) => w.classList.toggle('on', i < n));
-      };
-      addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true }); upd();
-    }
+  /* ---------- 1. ZOOM MACRO ---------- */
+  var macro = document.querySelector('[data-macro]');
+  var portrait = macro && macro.querySelector('[data-portrait]');
+  var pImg = macro && macro.querySelector('[data-portrait-img]');
+  var title = macro && macro.querySelector('[data-title]');
+  var hint = macro && macro.querySelector('.macro__hint');
+  var shots = macro ? Array.prototype.slice.call(macro.querySelectorAll('[data-shot]')) : [];
+  var ticks = macro ? macro.querySelectorAll('.macro__ticks li') : [];
+  var EYE = { x: 0.44, y: 0.31 };          // posizione dell'occhio nella foto (frazioni)
+  var WIN = [[0.25, 0.48], [0.48, 0.71], [0.71, 1.01]];
+  var mobile = false;
+
+  function setOrigin() {
+    if (!portrait || !pImg) return;
+    mobile = window.innerWidth <= 700;
+    var W = portrait.clientWidth, H = portrait.clientHeight;
+    var iw = pImg.naturalWidth || 1296, ih = pImg.naturalHeight || 1680;
+    var s = Math.max(W / iw, H / ih), w = iw * s, h = ih * s;
+    var ox = (W - w) * 0.5 + EYE.x * w, oy = (H - h) * 0.28 + EYE.y * h;
+    portrait.style.setProperty('--ox', ox.toFixed(1) + 'px');
+    portrait.style.setProperty('--oy', oy.toFixed(1) + 'px');
   }
 
-  /* ---------- Portfolio: filtri con indicatore che scivola ---------- */
-  const tabs = $$('.tab'), ind = $('.tabs__ind'), items = $$('.g');
-  const moveInd = (t) => { ind.style.width = `${t.offsetWidth}px`; ind.style.transform = `translateX(${t.offsetLeft}px)`; ind.style.top = `${t.offsetTop}px`; };
-  tabs.forEach((t) => t.addEventListener('click', () => {
-    tabs.forEach((x) => { x.classList.toggle('is-active', x === t); x.setAttribute('aria-pressed', String(x === t)); });
-    moveInd(t);
-    const f = t.dataset.filter;
-    items.forEach((it) => {
-      const show = f === 'tutti' || it.dataset.cat === f;
-      it.classList.toggle('is-hidden', !show);
-      if (show && !reduce) it.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  function renderMacro(p) {
+    // ritratto: la camera entra verso l'occhio
+    var z = easeInOut(range(p, 0, 0.3));
+    portrait.style.transform = 'scale(' + (1 + z * 3.4).toFixed(4) + ')';
+    portrait.style.filter = 'blur(' + (range(p, 0.13, 0.3) * 12).toFixed(2) + 'px)';
+    portrait.style.opacity = (1 - range(p, 0.24, 0.33)).toFixed(3);
+    // titolo: si dissolve
+    var t = range(p, 0, 0.12);
+    title.style.opacity = (1 - t).toFixed(3);
+    title.style.transform = 'translate3d(0,' + (-t * 70).toFixed(1) + 'px,0)';
+    title.style.filter = t > 0.01 ? 'blur(' + (t * 12).toFixed(1) + 'px)' : '';
+    title.style.visibility = t >= 1 ? 'hidden' : '';
+    if (hint) hint.style.opacity = (1 - range(p, 0, 0.04)).toFixed(2);
+    // dettagli macro
+    shots.forEach(function (sh, i) {
+      var a = WIN[i][0], b = WIN[i][1], last = i === shots.length - 1;
+      var inT = range(p, a - 0.03, a + 0.06);
+      var outT = last ? 0 : range(p, b - 0.04, b + 0.02);
+      var op = inT * (1 - outT);
+      sh.style.opacity = op.toFixed(3);
+      sh.style.visibility = op <= 0.001 ? 'hidden' : '';
+      var local = range(p, a - 0.03, b);
+      var frame = sh.firstElementChild, img = frame.firstElementChild, cap = sh.lastElementChild;
+      var e = easeOut(inT);
+      var ins = (1 - e) * (mobile ? 8 : 14);
+      var rad = mobile ? 0 : 28;
+      frame.style.clipPath = 'inset(' + ins.toFixed(2) + '% ' + (ins * 0.8).toFixed(2) + '% round ' + rad + 'px)';
+      var endScale = last ? 1 - range(p, 0.9, 1) * 0.08 : 1;
+      frame.style.transform = 'scale(' + endScale.toFixed(4) + ')';
+      img.style.transform = 'scale(' + (1.28 - local * 0.28).toFixed(4) + ')';
+      var c = easeOut(range(p, a + 0.02, a + 0.1)) * (1 - outT);
+      cap.style.opacity = c.toFixed(3);
+      cap.style.filter = c < 0.99 ? 'blur(' + ((1 - c) * 10).toFixed(1) + 'px)' : '';
+      cap.style.translate = '0 ' + ((1 - c) * 30).toFixed(1) + 'px';
     });
-  }));
-  const act = () => moveInd($('.tab.is-active'));
-  act(); addEventListener('resize', act, { passive: true });
-  if (document.fonts) document.fonts.ready.then(act);
+    var step = p < WIN[0][0] ? 0 : p < WIN[1][0] ? 1 : p < WIN[2][0] ? 2 : 3;
+    for (var k = 0; k < ticks.length; k++) ticks[k].classList.toggle('is-on', k === step);
+  }
 
-  /* ---------- Foglio a schermo intero ---------- */
-  const sheet = $('.sheet'), sImg = $('.sheet__img'), sClose = $('.sheet__close');
-  let opener = null, openRect = null;
-  const openSheet = (btn) => {
-    opener = btn; const img = $('img', btn);
-    openRect = img.getBoundingClientRect();
-    sImg.src = btn.dataset.full; sImg.alt = img.alt;
-    sheet.hidden = false; document.body.classList.add('menu-open');
-    M.growFromRect(sheet, openRect, { ms: 900 });
-    sClose.focus({ preventScroll: true });
-  };
-  const closeSheet = () => {
-    if (sheet.hidden) return;
-    const r = opener ? $('img', opener).getBoundingClientRect() : openRect;
-    const a = M.growFromRect(sheet, r, { ms: 700, reverse: true });
-    const done = () => { sheet.hidden = true; document.body.classList.remove('menu-open'); if (opener) opener.focus({ preventScroll: true }); };
-    if (a && !reduce) a.addEventListener('finish', done, { once: true }); else done();
-  };
-  $$('.g__btn').forEach((b) => b.addEventListener('click', () => openSheet(b)));
-  sClose.addEventListener('click', closeSheet);
-  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  var target = 0, current = 0, raf = 0;
+  function macroProgress() {
+    var r = macro.getBoundingClientRect();
+    return clamp(-r.top / (r.height - window.innerHeight), 0, 1);
+  }
+  function loop() {
+    current += (target - current) * (mobile ? 0.22 : 0.12);
+    if (Math.abs(target - current) < 0.0005) current = target;
+    renderMacro(current);
+    raf = current !== target ? requestAnimationFrame(loop) : 0;
+  }
+
+  /* ---------- 2. MANIFESTO: parole che si accendono ---------- */
+  var words = [];
+  var wSec = document.querySelector('[data-words]');
+  var wText = wSec && wSec.querySelector('[data-words-text]');
+  if (wText && !reduce) {
+    var gold = ['rivela.', 'farla', 'vedere.'];
+    var txt = wText.textContent.trim();
+    wText.setAttribute('aria-label', txt);
+    wText.textContent = '';
+    txt.split(/\s+/).forEach(function (w, i, arr) {
+      var s = document.createElement('span');
+      s.className = 'w' + (gold.indexOf(w) > -1 ? ' is-gold' : '');
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = w;
+      wText.appendChild(s);
+      if (i < arr.length - 1) wText.appendChild(document.createTextNode(' '));
+      words.push(s);
+    });
+  }
+  function renderWords() {
+    if (!words.length) return;
+    var r = wText.getBoundingClientRect(), vh = window.innerHeight;
+    var p = clamp((vh * 0.88 - r.top) / (r.height + vh * 0.38), 0, 1);
+    var n = Math.round(p * words.length);
+    for (var i = 0; i < words.length; i++) words[i].classList.toggle('is-lit', i < n);
+  }
+
+  /* ---------- 3. LOOKS: scorrimento orizzontale su desktop ---------- */
+  var hSec = document.querySelector('[data-hscroll]');
+  var track = hSec && hSec.querySelector('[data-track]');
+  var hOn = false;
+  function setupH() {
+    if (!hSec || !track) return;
+    hOn = !reduce && window.innerWidth >= 900;
+    hSec.classList.toggle('is-h', hOn);
+    if (!hOn) { hSec.style.removeProperty('--hh'); return; }
+    var dist = Math.max(0, track.scrollWidth - window.innerWidth + Math.max(20, (window.innerWidth - 1240) / 2) + 40);
+    hSec.style.setProperty('--hx', dist + 'px');
+    hSec.style.setProperty('--hh', (window.innerHeight + dist) + 'px');
+  }
+  function renderH() {
+    if (!hOn) return;
+    var r = hSec.getBoundingClientRect();
+    var p = clamp(-r.top / Math.max(1, r.height - window.innerHeight), 0, 1);
+    hSec.style.setProperty('--hp', p.toFixed(4));
+  }
+
+  /* ---------- 4. SERVIZI: foto che segue il cursore (solo desktop) ---------- */
+  var fl = document.querySelector('[data-svc-float]');
+  if (fl && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
+    document.querySelectorAll('.svc__row').forEach(function (row) {
+      row.addEventListener('mouseenter', function () { if (fl.getAttribute('src') !== row.dataset.img) fl.src = row.dataset.img; fl.classList.add('is-on'); });
+      row.addEventListener('mouseleave', function () { fl.classList.remove('is-on'); });
+    });
+    window.addEventListener('mousemove', function (e) {
+      fl.style.setProperty('--mx', e.clientX + 'px');
+      fl.style.setProperty('--my', e.clientY + 'px');
+    }, { passive: true });
+  }
+
+  /* ---------- Scroll unico ---------- */
+  var ticking = false;
+  function onScroll() {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      onNav();
+      if (macro && !reduce) { target = macroProgress(); if (!raf) raf = requestAnimationFrame(loop); }
+      renderWords();
+      renderH();
+    });
+  }
+  function onResize() { setOrigin(); setupH(); onScroll(); }
+
+  if (macro && !reduce) {
+    setOrigin();
+    if (pImg && !pImg.complete) pImg.addEventListener('load', setOrigin);
+    target = current = macroProgress();
+    renderMacro(current);
+  } else if (macro) {
+    shots.forEach(function (sh) { sh.style.display = 'none'; });
+  }
+  setupH();
+  onNav(); renderWords(); renderH();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onResize);
+  window.addEventListener('load', onResize);
 })();

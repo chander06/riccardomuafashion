@@ -23,7 +23,7 @@
   var DURATA_GIORNI = 182; // 6 mesi: il Garante chiede di non riproporre il banner prima
   var COOKIE_POLICY_URL = '/cookie-policy';
 
-  // Il sito non usa strumenti di terze parti: nessun banner necessario (solo strumenti tecnici).
+  // Il sito usa solo strumenti tecnici: nessun banner necessario (Linee guida Garante 10/06/2021).
   var CATEGORIE = [];
 
   // ---------------------------------------------------------------------------

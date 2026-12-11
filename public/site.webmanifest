@@ -1,1 +1,12 @@
-{"name":"Riccardo Gatta · Makeup Artist","short_name":"RG MUA","start_url":"/","display":"standalone","background_color":"#140D09","theme_color":"#140D09","icons":[{"src":"/assets/img/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/assets/img/icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Riccardo Gatta · Makeup Artist",
+  "short_name": "RG MUA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0908",
+  "theme_color": "#0c0908",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

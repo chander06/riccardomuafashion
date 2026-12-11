@@ -3,6 +3,7 @@
 # CSP: tutto viene servito dal sito stesso. Se aggiungi contenuti esterni (sempre DOPO il consenso):
 #   - Google Maps embed:        frame-src https://www.google.com https://maps.google.com
 #   - YouTube (no-cookie):      frame-src https://www.youtube-nocookie.com
+#   - Three.js / modelli .glb:  aggiungi blob: a img-src e a connect-src (texture); con decoder WebAssembly anche 'wasm-unsafe-eval' in script-src
 #   - Cloudflare Web Analytics: script-src 'self' https://static.cloudflareinsights.com ; connect-src 'self' https://cloudflareinsights.com
 # Sostituisci "frame-src 'none'" con i domini necessari (separati da spazio).
 #
